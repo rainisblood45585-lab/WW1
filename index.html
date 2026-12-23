@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kenapa Perang Dunia I Meletus? (1914) - Narasi Saja</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root { --stage-w: 1080px; --stage-h: 1920px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: #05070c; overflow: hidden;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #viewport {
+      position: relative; width: var(--stage-w); height: var(--stage-h);
+      transform-origin: center center; background: #0b101b; overflow: hidden;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85);
+    }
+    canvas { display: block; width: 1080px; height: 1920px; }
+    #start-overlay {
+      position: absolute; inset: 0; z-index: 30;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+      background: rgba(5, 8, 15, 0.72); backdrop-filter: blur(6px);
+      cursor: pointer; transition: opacity 0.4s ease;
+    }
+    #start-btn {
+      padding: 28px 58px; border-radius: 999px; border: 3px solid #fbbf24;
+      background: linear-gradient(135deg, #1e293b, #0f172a); color: #fef3c7;
+      font-size: 38px; font-weight: 900; letter-spacing: 1px;
+      box-shadow: 0 18px 48px rgba(251, 191, 36, 0.3);
+    }
+    #start-hint { color: #cbd5e1; font-size: 26px; font-weight: 600; }
+    .hud {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 72px 56px 68px;
+      background: linear-gradient(to bottom, rgba(7,10,18,0.75) 0%, rgba(7,10,18,0) 22%, rgba(7,10,18,0) 70%, rgba(7,10,18,0.88) 100%);
+    }
+    .top-bar { display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+    .pill-location {
+      display: inline-flex; align-items: center; gap: 12px; padding: 12px 28px;
+      border-radius: 999px; background: rgba(15,23,42,0.85);
+      border: 2px solid rgba(251,191,36,0.55); color: #fde68a;
+      font-size: 28px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+    }
+    .pill-dot { width: 14px; height: 14px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 14px #ef4444; }
+    h1.title {
+      font-size: 58px; line-height: 1.08; font-weight: 900; color: #f8fafc;
+      text-shadow: 0 8px 28px rgba(0,0,0,0.85); max-width: 940px;
+    }
+    .legend { display: flex; gap: 28px; font-size: 24px; font-weight: 700; color: #e2e8f0; }
+    .legend-item { display: flex; align-items: center; gap: 10px; }
+    .swatch { width: 20px; height: 20px; border-radius: 6px; display: inline-block; }
+    .swatch.entente { background: #3b82f6; box-shadow: 0 0 12px #3b82f6; }
+    .swatch.central { background: #ef4444; box-shadow: 0 0 12px #ef4444; }
+    .bottom-bar { display: flex; flex-direction: column; align-items: center; gap: 26px; }
+    .pill-caption {
+      max-width: 940px; padding: 22px 38px; border-radius: 24px;
+      background: rgba(15,23,42,0.92); border: 2px solid rgba(148,163,184,0.4);
+      color: #f8fafc; font-size: 32px; font-weight: 700; text-align: center; line-height: 1.3;
+    }
+    .fact-grid {
+      width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px;
+      opacity: 0; transform: translateY(28px); transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .fact-card {
+      background: rgba(15,23,42,0.92); border: 2px solid rgba(251,191,36,0.48);
+      border-radius: 22px; padding: 22px 24px; text-align: center;
+    }
+    .fact-value { font-size: 40px; font-weight: 900; color: #fbbf24; margin-bottom: 6px; }
+    .fact-label { font-size: 22px; font-weight: 600; color: #cbd5e1; text-transform: uppercase; letter-spacing: 1px; }
+    .progress-wrap { width: 100%; height: 8px; background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #fbbf24, #ef4444); }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <canvas id="scene" width="1080" height="1920"></canvas>
+    <audio id="vo" src="ww1 v2.wav" preload="auto"></audio>
+
+    <div id="start-overlay">
+      <button id="start-btn">Mulai Narasi</button>
+      <div id="start-hint">Hanya suara narator ww1 v2.wav (tanpa SFX)</div>
+    </div>
+
+    <div class="hud">
+      <div class="top-bar">
+        <div class="pill-location"><span class="pill-dot"></span>Eropa • 1914</div>
+        <h1 class="title">Kenapa Perang Dunia I Meletus?</h1>
+        <div class="legend">
+          <div class="legend-item"><span class="swatch entente"></span>Triple Entente</div>
+          <div class="legend-item"><span class="swatch central"></span>Blok Sentral</div>
+        </div>
+      </div>
+      <div class="bottom-bar">
+        <div id="caption" class="pill-caption">Tahun 1914, Eropa seperti bom waktu yang siap meledak.</div>
+        <div id="facts" class="fact-grid">
+          <div class="fact-card"><div class="fact-value">28 Jun 1914</div><div class="fact-label">Tanggal Pemicu</div></div>
+          <div class="fact-card"><div class="fact-value">2 Aliansi</div><div class="fact-label">Entente vs Sentral</div></div>
+          <div class="fact-card"><div class="fact-value">30+ Negara</div><div class="fact-label">Ikut Terlibat</div></div>
+          <div class="fact-card"><div class="fact-value">4 Tahun</div><div class="fact-label">1914 – 1918</div></div>
+        </div>
+        <div class="progress-wrap"><div id="progress" class="progress-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const FALLBACK_DURATION = 60;
+    const vo = document.getElementById('vo');
+    const viewport = document.getElementById('viewport');
+    const canvas = document.getElementById('scene');
+    const captionEl = document.getElementById('caption');
+    const factsEl = document.getElementById('facts');
+    const progressEl = document.getElementById('progress');
+    const startOverlay = document.getElementById('start-overlay');
+
+    function fitViewport() {
+      const scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+      viewport.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', fitViewport);
+    fitViewport();
+
+    // --- RENDERER & SCENE ---
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(1080, 1920, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c1322);
+    scene.fog = new THREE.FogExp2(0x0c1322, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(46, 1080 / 1920, 0.1, 120);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.8));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 1.9);
+    sun.position.set(14, 24, 12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    scene.add(sun);
+
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(24, 1.4, 20),
+      new THREE.MeshStandardMaterial({ color: 0x0f1f38, roughness: 0.85, metalness: 0.15 })
+    );
+    base.position.y = -0.8; base.receiveShadow = true;
+    scene.add(base);
+
+    const grid = new THREE.GridHelper(22, 22, 0x1e3a5f, 0x152740);
+    grid.position.y = -0.08; scene.add(grid);
+
+    // --- FLAGS ---
+    function createFlagTexture(drawFn) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 80;
+      drawFn(c.getContext('2d'), 128, 80);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const flagTex = {
+      uk: createFlagTexture((ctx, w, h) => {
+        ctx.fillStyle = '#012169'; ctx.fillRect(0,0,w,h);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(w,h); ctx.moveTo(w,0); ctx.lineTo(0,h); ctx.stroke();
+        ctx.strokeStyle = '#C8102E'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(w,h); ctx.moveTo(w,0); ctx.lineTo(0,h); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.fillRect(w/2-14,0,28,h); ctx.fillRect(0,h/2-14,w,28);
+        ctx.fillStyle = '#C8102E'; ctx.fillRect(w/2-8,0,16,h); ctx.fillRect(0,h/2-8,w,16);
+      }),
+      france: createFlagTexture((ctx, w, h) => { ctx.fillStyle = '#0055A4'; ctx.fillRect(0,0,w/3,h); ctx.fillStyle = '#FFF'; ctx.fillRect(w/3,0,w/3,h); ctx.fillStyle = '#EF4135'; ctx.fillRect(2*w/3,0,w/3,h); }),
+      russia: createFlagTexture((ctx, w, h) => { ctx.fillStyle = '#FFF'; ctx.fillRect(0,0,w,h/3); ctx.fillStyle = '#0039A6'; ctx.fillRect(0,h/3,w,h/3); ctx.fillStyle = '#D52B1E'; ctx.fillRect(0,2*h/3,w,h/3); }),
+      germany: createFlagTexture((ctx, w, h) => { ctx.fillStyle = '#111'; ctx.fillRect(0,0,w,h/3); ctx.fillStyle = '#FFF'; ctx.fillRect(0,h/3,w,h/3); ctx.fillStyle = '#D00'; ctx.fillRect(0,2*h/3,w,h/3); }),
+      austria: createFlagTexture((ctx, w, h) => { ctx.fillStyle = '#111'; ctx.fillRect(0,0,w,h/2); ctx.fillStyle = '#FCD116'; ctx.fillRect(0,h/2,w,h/2); }),
+      serbia: createFlagTexture((ctx, w, h) => { ctx.fillStyle = '#C6363C'; ctx.fillRect(0,0,w,h/3); ctx.fillStyle = '#0C4076'; ctx.fillRect(0,h/3,w,h/3); ctx.fillStyle = '#FFF'; ctx.fillRect(0,2*h/3,w,h/3); })
+    };
+    const flags = [];
+    function addFlag(x, y, z, key) {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 2.1, 6), new THREE.MeshStandardMaterial({ color: 0xd1d5db }));
+      pole.position.y = 1.05; g.add(pole);
+      const clothGeo = new THREE.PlaneGeometry(1.1, 0.68, 6, 2); clothGeo.translate(0.55, 0, 0);
+      const cloth = new THREE.Mesh(clothGeo, new THREE.MeshStandardMaterial({ map: flagTex[key], side: THREE.DoubleSide }));
+      cloth.position.set(0, 1.72, 0); g.add(cloth); scene.add(g);
+      flags.push({ cloth, basePos: clothGeo.attributes.position.array.slice() });
+    }
+
+    // --- COUNTRIES ---
+    function createCountry(x, z, w, d, h, colorHex, glowHex, flagKey) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.55, emissive: glowHex, emissiveIntensity: 0.1 }));
+      mesh.position.set(x, h / 2 - 0.1, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+      if (flagKey) addFlag(x - w * 0.25, h - 0.1, z - d * 0.22, flagKey);
+    }
+    createCountry(-6.8, -3.5, 2.4, 3.2, 0.85, 0x2563eb, 0x60a5fa, 'uk');
+    createCountry(-4.2, 1.2, 3.4, 3.6, 0.9, 0x1d4ed8, 0x60a5fa, 'france');
+    createCountry(-0.4, -1.6, 3.6, 3.6, 1.05, 0xb91c1c, 0xf87171, 'germany');
+    createCountry(1.2, 1.8, 4.2, 2.8, 0.95, 0xdc2626, 0xfca5a5, 'austria');
+    createCountry(2.0, 4.1, 1.5, 1.5, 0.75, 0x3b82f6, 0x93c5fd, 'serbia');
+    createCountry(6.0, -1.2, 5.2, 6.2, 1.0, 0x1e40af, 0x60a5fa, 'russia');
+
+    // --- ANIMATED LOW-POLY CHARACTER BUILDER ---
+    function createHuman({ uniform, skin = 0xf1c27d, helmetType = 'brodie', helmetColor = 0x5c5346, gun = true, scale = 1 }) {
+      const g = new THREE.Group();
+      const uMat = new THREE.MeshStandardMaterial({ color: uniform, roughness: 0.7 });
+      const sMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 });
+      const hMat = new THREE.MeshStandardMaterial({ color: helmetColor, roughness: 0.5, metalness: 0.25 });
+
+      const legGeo = new THREE.BoxGeometry(0.08, 0.24, 0.08);
+      legGeo.translate(0, -0.12, 0);
+      const legL = new THREE.Mesh(legGeo, uMat); legL.position.set(-0.055, 0.24, 0); g.add(legL);
+      const legR = new THREE.Mesh(legGeo, uMat); legR.position.set(0.055, 0.24, 0); g.add(legR);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.12), uMat);
+      torso.position.y = 0.38; torso.castShadow = true; g.add(torso);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), sMat);
+      head.position.y = 0.6; head.castShadow = true; g.add(head);
+
+      if (helmetType === 'brodie') {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.03, 10), hMat); brim.position.y = 0.67; g.add(brim);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6, 0, Math.PI*2, 0, Math.PI/2), hMat); dome.position.y = 0.67; g.add(dome);
+      } else if (helmetType === 'pickelhaube') {
+        const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.09, 8), hMat); dome.position.y = 0.69; g.add(dome);
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.12, 6), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7 })); spike.position.y = 0.79; g.add(spike);
+      } else if (helmetType === 'bicorne') {
+        const hat = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.12), hMat); hat.position.y = 0.69; g.add(hat);
+        const plume = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), new THREE.MeshStandardMaterial({ color: 0x16a34a })); plume.position.set(0, 0.75, 0.04); plume.rotation.x = 0.5; g.add(plume);
+      } else if (helmetType === 'ladyhat') {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.025, 12), hMat); brim.position.y = 0.68; g.add(brim);
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.06, 10), hMat); crown.position.y = 0.71; g.add(crown);
+      } else if (helmetType === 'flatcap') {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.18), hMat); cap.position.set(0, 0.685, 0.02); g.add(cap);
+      }
+
+      let muzzle = null;
+      if (gun) {
+        const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.52), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+        rifle.position.set(0.14, 0.42, 0.22); g.add(rifle);
+        const bayonet = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.18, 4), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.8 }));
+        bayonet.rotation.x = Math.PI / 2; bayonet.position.set(0.14, 0.42, 0.56); g.add(bayonet);
+        muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        muzzle.position.set(0.14, 0.42, 0.65); muzzle.visible = false; g.add(muzzle);
+      }
+
+      g.scale.setScalar(scale);
+      g.userData = { legL, legR, muzzle };
+      return g;
+    }
+
+    const franceSoldiers = [];
+    for (let i = 0; i < 4; i++) {
+      const s = createHuman({ uniform: 0x4b77be, helmetType: 'brodie', helmetColor: 0x3b5998 });
+      s.position.set(-3.1 - (i % 2) * 0.4, 0.8, -0.3 + i * 0.48);
+      s.rotation.y = Math.PI / 2; s.userData.phase = i * 1.4;
+      scene.add(s); franceSoldiers.push(s);
+    }
+    const germanySoldiers = [];
+    for (let i = 0; i < 4; i++) {
+      const s = createHuman({ uniform: 0x5c646d, helmetType: 'pickelhaube', helmetColor: 0x1f2937 });
+      s.position.set(-1.3 + (i % 2) * 0.4, 0.95, -0.3 + i * 0.48);
+      s.rotation.y = -Math.PI / 2; s.userData.phase = i * 1.7 + 0.5;
+      scene.add(s); germanySoldiers.push(s);
+    }
+
+    // --- SARAJEVO ---
+    const sarajevoGroup = new THREE.Group();
+    const sarajevoPos = new THREE.Vector3(1.5, 0.85, 3.0);
+    sarajevoGroup.position.copy(sarajevoPos); scene.add(sarajevoGroup);
+
+    const river = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.04, 0.55), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2 }));
+    river.position.set(0, 0.02, 0.34); sarajevoGroup.add(river);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.72), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+    bridge.position.set(0, 0.07, 0.34); bridge.castShadow = true; sarajevoGroup.add(bridge);
+
+    function addBuilding(x, z, w, h, d, roofColor = 0xb45309) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0xe7e5e4 }));
+      b.position.set(x, h/2, z); b.castShadow = true; sarajevoGroup.add(b);
+      const r = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, h * 0.45, 4), new THREE.MeshStandardMaterial({ color: roofColor }));
+      r.rotation.y = Math.PI / 4; r.position.set(x, h + h * 0.22, z); sarajevoGroup.add(r);
+    }
+    addBuilding(-0.82, -0.36, 0.44, 0.48, 0.38);
+    addBuilding(-0.3, -0.48, 0.38, 0.6, 0.34, 0x991b1b);
+    addBuilding(0.35, -0.38, 0.46, 0.44, 0.36);
+    addBuilding(0.88, -0.32, 0.38, 0.52, 0.34, 0x92400e);
+
+    const civilians = [];
+    for (let i = 0; i < 3; i++) {
+      const c = createHuman({ uniform: [0x6b7280, 0x9ca3af, 0x78350f][i], helmetType: 'flatcap', helmetColor: 0x374151, gun: false, scale: 0.45 });
+      c.position.set(-0.9 + i * 0.7, 0.05, -0.14); c.rotation.y = Math.PI / 2;
+      sarajevoGroup.add(c); civilians.push(c);
+    }
+
+    const car = new THREE.Group();
+    const carBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.2, 0.34), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.5 }));
+    carBody.position.y = 0.16; carBody.castShadow = true; car.add(carBody);
+    const wheelGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10); wheelGeo.rotateX(Math.PI / 2);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x030712 });
+    const wheels = [];
+    [[-0.22, -0.17], [0.22, -0.17], [-0.22, 0.17], [0.22, 0.17]].forEach(([wx, wz]) => {
+      const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(wx, 0.08, wz); car.add(w); wheels.push(w);
+    });
+    const ferdinand = createHuman({ uniform: 0x7dd3fc, helmetType: 'bicorne', helmetColor: 0x1e293b, gun: false, scale: 0.52 });
+    ferdinand.position.set(-0.08, 0.12, -0.06); car.add(ferdinand);
+    const sophie = createHuman({ uniform: 0xf8fafc, helmetType: 'ladyhat', helmetColor: 0xffffff, gun: false, scale: 0.49 });
+    sophie.position.set(-0.08, 0.12, 0.08); car.add(sophie);
+    car.position.set(-0.6, 0.05, 0.02); sarajevoGroup.add(car);
+
+    const princip = createHuman({ uniform: 0x1f2937, helmetType: 'flatcap', helmetColor: 0x374151, gun: false, scale: 0.58 });
+    princip.position.set(0.32, 0.05, 0.05); princip.rotation.y = -Math.PI / 2;
+    const pistol = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.16), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8 }));
+    pistol.position.set(0.09, 0.46, 0.16); princip.add(pistol);
+    sarajevoGroup.add(princip);
+
+    const gunshotFlash = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    gunshotFlash.position.set(0.14, 0.34, 0.04); gunshotFlash.visible = false; sarajevoGroup.add(gunshotFlash);
+
+    // --- TANK & PLANE ---
+    const tank = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.58), new THREE.MeshStandardMaterial({ color: 0x4d5d53, roughness: 0.75, metalness: 0.35 }));
+    hull.position.y = 0.22; hull.castShadow = true; tank.add(hull);
+    const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.6 }));
+    cannon.rotation.z = Math.PI / 2; cannon.position.set(0.62, 0.28, 0); tank.add(cannon);
+    const tankFlash = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    tankFlash.position.set(0.92, 0.28, 0); tankFlash.visible = false; tank.add(tankFlash);
+    const treadGeo = new THREE.BoxGeometry(1.1, 0.42, 0.15);
+    const treadMat = new THREE.MeshStandardMaterial({ color: 0x262626 });
+    const tL = new THREE.Mesh(treadGeo, treadMat); tL.position.set(0, 0.21, -0.32); tank.add(tL);
+    const tR = new THREE.Mesh(treadGeo, treadMat); tR.position.set(0, 0.21, 0.32); tank.add(tR);
+    tank.position.set(-4.3, 0.8, 0.42); scene.add(tank);
+
+    const tankShell = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    tankShell.visible = false; scene.add(tankShell);
+
+    const plane = new THREE.Group();
+    plane.add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.14), new THREE.MeshStandardMaterial({ color: 0xb45309 })));
+    const wingGeo = new THREE.BoxGeometry(0.28, 0.03, 1.15);
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xfde68a });
+    const wTop = new THREE.Mesh(wingGeo, wingMat); wTop.position.set(0.12, 0.14, 0); plane.add(wTop);
+    const wBot = new THREE.Mesh(wingGeo, wingMat); wBot.position.set(0.12, -0.08, 0); plane.add(wBot);
+    scene.add(plane);
+
+    const smokes = [];
+    const frontCenters = [new THREE.Vector3(-2.1, 1.1, 0.1), new THREE.Vector3(3.1, 1.1, -0.5), sarajevoPos.clone()];
+    for (let i = 0; i < 24; i++) {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), new THREE.MeshStandardMaterial({ color: 0xd1d5db, transparent: true, opacity: 0.5 }));
+      m.visible = false; scene.add(m);
+      smokes.push({ mesh: m, base: frontCenters[i % 3], seed: (i * 1.37) % 1, ox: Math.sin(i*4.1)*0.9, oz: Math.cos(i*2.7)*0.9 });
+    }
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const smoothstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+
+    function getDuration() {
+      return Number.isFinite(vo.duration) && vo.duration > 1 ? vo.duration : FALLBACK_DURATION;
+    }
+
+    window.renderAt = function renderAt(rawT) {
+      const dur = getDuration();
+      const t = clamp(rawT, 0, dur);
+      const p = t / dur;
+      progressEl.style.width = `${p * 100}%`;
+
+      if (p < 0.14) captionEl.textContent = '1914: Eropa seperti bom waktu yang menunggu satu percikan api.';
+      else if (p < 0.30) captionEl.textContent = 'Triple Entente vs Blok Sentral — aliansi maut yang saling mengunci.';
+      else if (p < 0.46) captionEl.textContent = '28 Juni 1914, Sarajevo: Franz Ferdinand & Sophie ditembak!';
+      else if (p < 0.66) captionEl.textContent = 'Austria-Hungaria menyerang Serbia, Rusia & Jerman terseret perang.';
+      else if (p < 0.82) captionEl.textContent = 'Inggris turun tangan — Front Barat membara, Tank Mark IV maju!';
+      else captionEl.textContent = '30+ negara terseret selama 4 tahun penuh (1914–1918).';
+
+      const fa = smoothstep(0.82, 0.87, p);
+      factsEl.style.opacity = fa.toFixed(3);
+      factsEl.style.transform = `translateY(${(1 - fa) * 28}px)`;
+
+      // Waving Flags
+      flags.forEach((f, idx) => {
+        const pos = f.cloth.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(f.basePos[i * 3] * 4.5 + t * 5.2 + idx) * 0.08 * f.basePos[i * 3]);
+        pos.needsUpdate = true;
+      });
+
+      // Civilians walking
+      civilians.forEach((c, i) => {
+        c.position.x = -0.8 + ((t * 0.18 + i * 0.6) % 1.6);
+        c.userData.legL.rotation.x = Math.sin(t * 7 + i) * 0.45;
+        c.userData.legR.rotation.x = -Math.sin(t * 7 + i) * 0.45;
+      });
+
+      // Car drives into Sarajevo corner
+      const carMove = clamp((p - 0.20) / 0.18, 0, 1);
+      car.position.x = -0.68 + smoothstep(0, 1, carMove) * 0.72;
+      wheels.forEach(w => { w.rotation.z = -t * (carMove < 1 ? 6 : 0); });
+
+      // Visual muzzle flash only (no audio SFX)
+      const isShotTime = p >= 0.38 && p <= 0.41;
+      gunshotFlash.visible = isShotTime;
+
+      // Soldiers animation
+      const isBattle = p >= 0.58 && p <= 0.86;
+      [...franceSoldiers, ...germanySoldiers].forEach((s) => {
+        const swing = isBattle ? Math.sin(t * 10 + s.userData.phase) : 0;
+        s.userData.legL.rotation.x = swing * 0.5;
+        s.userData.legR.rotation.x = -swing * 0.5;
+        if (s.userData.muzzle) s.userData.muzzle.visible = isBattle && (Math.sin(t * 18 + s.userData.phase * 3) > 0.78);
+      });
+
+      // Tank Mark IV rolls & visual fire
+      const tankProg = clamp((p - 0.66) / 0.20, 0, 1);
+      tank.position.x = -4.3 + tankProg * 2.1;
+      const fireCycle = (p * 18) % 1;
+      const isTankFiring = isBattle && fireCycle < 0.14;
+      tankFlash.visible = isTankFiring;
+      if (isBattle && fireCycle < 0.45) {
+        tankShell.visible = true;
+        tankShell.position.set(tank.position.x + 0.92 + fireCycle * 7.5, tank.position.y + 0.28, tank.position.z);
+      } else tankShell.visible = false;
+
+      // Biplane
+      const pAngle = t * 0.7;
+      plane.position.set(Math.cos(pAngle) * 5.5, 4.2 + Math.sin(t * 2) * 0.3, Math.sin(pAngle) * 4.5);
+      plane.rotation.y = -pAngle - Math.PI / 2;
+
+      // Smoke
+      smokes.forEach((s) => {
+        if (p >= 0.52) {
+          s.mesh.visible = true;
+          const age = ((p - 0.52) * 1.6 + s.seed) % 1;
+          s.mesh.position.set(s.base.x + s.ox, s.base.y + age * 2.8, s.base.z + s.oz);
+          s.mesh.scale.setScalar(0.4 + age * 1.3);
+          s.mesh.material.opacity = (1 - age) * 0.52;
+        } else s.mesh.visible = false;
+      });
+
+      // Camera Choreography
+      let camPos = new THREE.Vector3();
+      let lookTarget = new THREE.Vector3();
+
+      if (p < 0.18) {
+        const k = p / 0.18;
+        camPos.set(-3 + k * 4, 14.5 - k * 2, 16.5 - k * 2.5);
+        lookTarget.set(0, 0.4, 0.5);
+      } else if (p < 0.32) {
+        camPos.set(sarajevoPos.x + car.position.x + 0.95, 1.18, sarajevoPos.z + 0.1);
+        lookTarget.set(sarajevoPos.x + car.position.x, 1.05, sarajevoPos.z);
+      } else if (p < 0.46) {
+        camPos.set(2.25, 1.22, 3.3);
+        lookTarget.set(1.1, 1.08, 2.98);
+      } else if (p < 0.60) {
+        camPos.set(1.5, 2.2, 5.4);
+        lookTarget.set(1.5, 1.1, 3.0);
+      } else if (p < 0.72) {
+        camPos.set(-2.2, 1.9, 3.4);
+        lookTarget.set(-2.2, 1.0, 0.2);
+      } else if (p < 0.85) {
+        camPos.set(tank.position.x + 1.6, 1.45, tank.position.z + 2.3);
+        lookTarget.set(tank.position.x + 0.4, 1.1, tank.position.z);
+      } else {
+        const k = (p - 0.85) / 0.15;
+        const a = Math.PI * 0.5 + k * 0.8;
+        camPos.set(Math.cos(a) * 16, 12.5, Math.sin(a) * 16);
+        lookTarget.set(0, 0.5, 0.5);
+      }
+
+      camera.position.copy(camPos);
+      camera.lookAt(lookTarget);
+      renderer.render(scene, camera);
+    };
+
+    let playing = false;
+    startOverlay.addEventListener('click', async () => {
+      startOverlay.style.opacity = '0';
+      setTimeout(() => { startOverlay.style.display = 'none'; }, 400);
+      playing = true;
+      vo.currentTime = 0;
+      try { await vo.play(); } catch (e) { console.warn('Audio autoplay blocked:', e); }
+    });
+
+    vo.addEventListener('ended', () => {
+      vo.currentTime = 0;
+      vo.play().catch(() => {});
+    });
+
+    function loop() {
+      if (playing && !vo.paused) {
+        window.renderAt(vo.currentTime);
+      } else if (!playing) {
+        window.renderAt(0);
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
